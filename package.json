@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node src/server.js",
+    "start:prod": "node src/database/migrate.js && exec node src/server.js",
     "migrate": "node src/database/migrate.js",
     "test": "node --test --test-concurrency=1",
     "worker:analytics": "node src/workers/runProjectAnalyticsWorker.js"

@@ -9,7 +9,7 @@ services:
     healthCheckPath: /health
     # Migrations run before each start. They take a database lock, so two
     # instances starting together cannot collide.
-    dockerCommand: sh -c "node src/database/migrate.js && node src/server.js"
+    dockerCommand: npm run start:prod
     envVars:
       - key: NODE_ENV
         value: production
