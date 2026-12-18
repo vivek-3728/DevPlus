@@ -1,0 +1,125 @@
+openapi: 3.0.3
+info:
+  title: DevPulse API
+  version: 1.0.0
+  description: Website checkups, scheduled monitoring and SDK reports.
+servers:
+  - url: /api
+components:
+  securitySchemes:
+    userToken: { type: http, scheme: bearer, bearerFormat: JWT }
+    sdkKey: { type: http, scheme: bearer, description: "A project key starting with dp_live_" }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: integer } }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { type: object, properties: { error: { type: string } } } } }
+security: [ { userToken: [] } ]
+paths:
+  /auth/register:
+    post:
+      security: []
+      summary: Create an account
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name, email, password], properties: { name: { type: string }, email: { type: string }, password: { type: string } } } } } }
+      responses: { "201": { description: Created }, "400": { $ref: "#/components/responses/Error" } }
+  /auth/login:
+    post:
+      security: []
+      summary: Log in and receive a token
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } } }
+      responses: { "200": { description: "{ token, user }" }, "401": { $ref: "#/components/responses/Error" } }
+  /projects/overview:
+    get: { summary: Every site with its newest checkup, responses: { "200": { description: OK } } }
+  /projects:
+    post:
+      summary: Create a project
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, environment: { type: string, enum: [production, development] } } } } } }
+      responses: { "201": { description: Created } }
+  /projects/{id}:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get: { summary: Read a project, responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } } }
+    put: { summary: Update a project, responses: { "200": { description: OK } } }
+    delete: { summary: Delete a project and its history, responses: { "204": { description: Deleted } } }
+  /projects/{id}/site:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get: { summary: Saved address and monitoring settings (the webhook address is never returned, only its host), responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } } }
+    put:
+      summary: Set the address to check
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } } } }
+      responses: { "200": { description: Saved }, "400": { $ref: "#/components/responses/Error" } }
+  /projects/{id}/checks:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    post: { summary: Run a checkup now (15 second cooldown), responses: { "201": { description: Report }, "429": { $ref: "#/components/responses/Error" } } }
+    get:
+      summary: History, newest first
+      parameters: [ { name: page, in: query, schema: { type: integer } }, { name: limit, in: query, schema: { type: integer } } ]
+      responses: { "200": { description: OK } }
+  /projects/{id}/checks/latest:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get: { summary: Newest full report, responses: { "200": { description: OK }, "404": { $ref: "#/components/responses/Error" } } }
+  /projects/{id}/verification:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get: { summary: "How to prove ownership: a file URL and content, or a DNS TXT record", responses: { "200": { description: OK }, "409": { $ref: "#/components/responses/Error" } } }
+    post: { summary: "Look for the proof now (10 second cooldown)", responses: { "200": { description: "Verified, with the method used" }, "422": { $ref: "#/components/responses/Error" }, "429": { $ref: "#/components/responses/Error" } } }
+  /projects/{id}/status-page:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    put:
+      summary: Publish or unpublish the public status page (verified sites only)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean } } } } } }
+      responses: { "200": { description: Site with statusPage.slug }, "403": { $ref: "#/components/responses/Error" } }
+  /status/{slug}:
+    get:
+      security: []
+      summary: Public status page data (no login)
+      parameters: [ { name: slug, in: path, required: true, schema: { type: string, minLength: 12, maxLength: 12 } } ]
+      responses: { "200": { description: "{ name, host, status, checkedAt, uptime, incidents }" }, "404": { $ref: "#/components/responses/Error" } }
+  /projects/{id}/monitoring:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    put:
+      summary: Schedule checks (needs verified ownership) and set the alert webhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                intervalMinutes: { type: integer, nullable: true, enum: [5, 10, 15, 30, 60, 360, 1440, null] }
+                webhookUrl: { type: string, nullable: true, description: "https only; null removes it" }
+      responses: { "200": { description: Saved }, "400": { $ref: "#/components/responses/Error" } }
+  /projects/{id}/monitoring/test:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    post: { summary: Send a test alert, responses: { "200": { description: Result } } }
+  /projects/{id}/stats:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get: { summary: Uptime and incidents, responses: { "200": { description: OK } } }
+  /projects/{id}/keys:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    post:
+      summary: Create an SDK key (the key is in this response only; up to 5 active)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string, maxLength: 60 } } } } } }
+      responses: { "201": { description: "{ key, id, name, prefix }" }, "409": { $ref: "#/components/responses/Error" } }
+    get: { summary: List keys, responses: { "200": { description: OK } } }
+  /projects/{id}/keys/{keyId}:
+    parameters: [ { $ref: "#/components/parameters/id" }, { name: keyId, in: path, required: true, schema: { type: integer } } ]
+    delete: { summary: Revoke a key, responses: { "200": { description: Revoked }, "404": { $ref: "#/components/responses/Error" } } }
+  /projects/{id}/agent:
+    parameters: [ { $ref: "#/components/parameters/id" } ]
+    get: { summary: What the SDK reported, responses: { "200": { description: "{ connected, lastSeenAt, latest, series, keys, errors }" } } }
+  /projects/{id}/agent/errors/{errorId}:
+    parameters: [ { $ref: "#/components/parameters/id" }, { name: errorId, in: path, required: true, schema: { type: integer } } ]
+    delete: { summary: Dismiss an error group, responses: { "204": { description: Removed } } }
+  /ingest:
+    post:
+      security: [ { sdkKey: [] } ]
+      summary: Used by the SDK. At most 100 events per request, 60 requests per minute per key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events: { type: array, maxItems: 100, items: { type: object, properties: { type: { type: string, enum: [metrics, error] } } } }
+      responses: { "202": { description: "{ accepted, rejected }" }, "400": { $ref: "#/components/responses/Error" }, "401": { $ref: "#/components/responses/Error" }, "429": { $ref: "#/components/responses/Error" } }

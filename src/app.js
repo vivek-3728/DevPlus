@@ -1,3 +1,4 @@
+const path = require("node:path");
 const express = require("express");
 const { createRequestLogger } = require("./middleware/logger");
 const { createErrorHandler } = require("./middleware/errorHandler");
@@ -8,6 +9,8 @@ const { createHealthController } = require("./controllers/healthController");
 const { readReadinessTimeout } = require("./config/environment");
 const projectRoutes = require("./routes/projectRoutes");
 const authRoutes = require("./routes/authRoutes");
+const ingestRoutes = require("./routes/ingestRoutes");
+const statusRoutes = require("./routes/statusRoutes");
 const { getSecurityConfig } = require("./config/security");
 const {
     createHelmetMiddleware,
@@ -39,7 +42,7 @@ const createApp = ({
 
     // Security middleware runs before parsers and routes so its headers and
     // policies also apply to validation errors and rejected requests.
-    app.use(createHelmetMiddleware());
+    app.use(createHelmetMiddleware({ production: env.NODE_ENV === "production" }));
     app.use(createCorsMiddleware(security.allowedOrigins));
     app.use(createGeneralRateLimiter(security.generalRateLimit));
     app.use(createCorsRejectionMiddleware(security.allowedOrigins));
@@ -63,6 +66,8 @@ const createApp = ({
     app.use(express.urlencoded({ extended: false, limit: security.bodyLimit }));
     app.use("/api/projects", projectRoutes);
     app.use("/api/auth", authRoutes);
+    app.use("/api/ingest", ingestRoutes);
+    app.use("/api/status", statusRoutes);
 
     app.get("/api/health", (req, res) => {
         res.json({
@@ -72,6 +77,18 @@ const createApp = ({
     });
 
     if (configureRoutes) configureRoutes(app);
+
+    // The bundled web page lives in public/. It is mounted after every API route
+    // so a static file can never shadow an endpoint. Its scripts are separate
+    // files, which keeps Helmet's strict script policy intact (no inline code).
+    // The public status page is one HTML file for every address; its script reads the slug.
+    app.get("/status/:slug", (req, res) => {
+        res.set("X-Robots-Tag", "noindex");
+        res.sendFile(path.join(__dirname, "..", "public", "status.html"));
+    });
+    app.use(express.static(path.join(__dirname, "..", "public"), {
+        maxAge: env.NODE_ENV === "production" ? "1h" : 0
+    }));
 
     // Express recognizes this as error middleware because it has four
     // parameters. It must remain after every parser and route.

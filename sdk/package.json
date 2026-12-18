@@ -1,0 +1,10 @@
+{
+  "name": "devpulse-sdk",
+  "version": "1.0.0",
+  "description": "Send health metrics and errors from a Node.js app to DevPulse.",
+  "main": "index.js",
+  "files": ["index.js", "README.md"],
+  "engines": { "node": ">=18" },
+  "keywords": ["monitoring", "errors", "express", "devpulse"],
+  "license": "ISC"
+}

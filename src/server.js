@@ -25,6 +25,7 @@ const {
     closeProjectAnalyticsQueue
 } = require("./queues/projectAnalyticsQueue");
 const { createSocketServer, closeSocketServer } = require("./realtime/socketServer");
+const { createSiteScheduler } = require("./services/siteScheduler");
 
 // The shared application factory installs security middleware, parsers, routes,
 // and centralized error handling in one consistently tested order.
@@ -36,6 +37,14 @@ const { io, projectEventPublisher } = createSocketServer({
     logger
 });
 app.set("projectEventPublisher", projectEventPublisher);
+
+// Scheduled website checks run inside this process (see services/siteScheduler.js).
+// Set MONITORING_ENABLED=false to turn them off, for example on a second instance.
+const scheduler = createSiteScheduler({
+    logger,
+    publish: (project, check) => projectEventPublisher.siteChecked(project, check)
+});
+if (process.env.MONITORING_ENABLED !== "false") scheduler.start();
 
 // Define the port number where the server will listen
 const PORT = startupConfig.port;
@@ -57,7 +66,11 @@ registerShutdownHandlers({
     pool,
     disconnectRedis,
     closeJobQueue: closeProjectAnalyticsQueue,
-    closeRealtimeServer: () => closeSocketServer(io),
+    closeRealtimeServer: async () => {
+        // Let a running check finish before connections and the database close.
+        await scheduler.stop();
+        await closeSocketServer(io);
+    },
     shutdownTimeoutMs: startupConfig.shutdownTimeoutMs
 });
 

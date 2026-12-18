@@ -216,3 +216,15 @@ test("an explicit trusted-proxy hop keeps different forwarded clients separate",
     assert.equal(second.status, 200);
 });
 
+
+test("the app's own origin is allowed without being listed, other origins are not", async (t) => {
+    const running = await startApp({ CORS_ALLOWED_ORIGINS: "https://frontend.example.com" });
+    t.after(running.close);
+    const ownOrigin = running.baseUrl;
+
+    const own = await fetch(`${running.baseUrl}/api/health`, { headers: { Origin: ownOrigin } });
+    assert.equal(own.status, 200);
+
+    const foreign = await fetch(`${running.baseUrl}/api/health`, { headers: { Origin: "https://evil.example.com" } });
+    assert.equal(foreign.status, 403);
+});

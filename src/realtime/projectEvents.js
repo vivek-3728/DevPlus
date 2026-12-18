@@ -45,6 +45,30 @@ const createProjectEventPublisher = (io) => ({
         // The resource no longer exists, so explicit subscriptions to its room
         // are no longer meaningful. Owner/admin scope rooms remain unchanged.
         io.in(projectRoom(project.id)).socketsLeave(projectRoom(project.id));
+    },
+    // A nudge only: the browser refetches the agent panel over REST.
+    agentUpdated(project, summary, context = {}) {
+        targetAuthorizedRooms(io, project.id, project.owner_id).emit("agent:updated", {
+            projectId: project.id,
+            metrics: summary.metrics ?? 0,
+            errors: summary.errors ?? 0,
+            ...(context.requestId ? { requestId: context.requestId } : {})
+        });
+    },
+    // Only a compact summary is pushed; the full report is fetched over REST.
+    siteChecked(project, check, context = {}) {
+        targetAuthorizedRooms(io, project.id, project.owner_id).emit("site:checked", {
+            projectId: project.id,
+            check: {
+                id: check.id,
+                status: check.status,
+                score: check.score,
+                statusCode: check.statusCode,
+                responseTimeMs: check.responseTimeMs,
+                checkedAt: check.checkedAt
+            },
+            ...(context.requestId ? { requestId: context.requestId } : {})
+        });
     }
 });
 
@@ -65,11 +89,39 @@ const publishProjectMutation = (req, method, project, logger = defaultLogger) =>
     }
 };
 
+const publishSiteCheck = (req, project, check, logger = defaultLogger) => {
+    try {
+        req.app.get("projectEventPublisher")?.siteChecked?.(project, check, {
+            requestId: req.requestId
+        });
+    } catch (error) {
+        logger.warn("socket.site_event_delivery_failed", {
+            projectId: project?.id,
+            message: getErrorLogMessage(error)
+        });
+    }
+};
+
+const publishAgentUpdate = (req, project, summary, logger = defaultLogger) => {
+    try {
+        req.app.get("projectEventPublisher")?.agentUpdated?.(project, summary, {
+            requestId: req.requestId
+        });
+    } catch (error) {
+        logger.warn("socket.agent_event_delivery_failed", {
+            projectId: project?.id,
+            message: getErrorLogMessage(error)
+        });
+    }
+};
+
 module.exports = {
     ADMIN_ROOM,
     projectRoom,
     userRoom,
     safeProject,
     createProjectEventPublisher,
-    publishProjectMutation
+    publishProjectMutation,
+    publishSiteCheck,
+    publishAgentUpdate
 };

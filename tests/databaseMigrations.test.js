@@ -104,7 +104,11 @@ test("migrations apply once and record each filename once", async () => {
             "003_project_environment_constraint.sql",
             "004_project_owner_index.sql",
             "005_validate_reused_constraints.sql",
-            "006_project_audit_log.sql"
+            "006_project_audit_log.sql",
+            "007_site_checkups.sql",
+            "008_site_monitoring.sql",
+            "009_agent_ingest.sql",
+            "010_site_verification_status_page.sql"
         ],
         skipped: []
     });

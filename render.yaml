@@ -1,0 +1,24 @@
+# Render Blueprint: creates the API service from the Dockerfile.
+# The database lives elsewhere (see DEPLOY.md), so its address is entered by hand.
+services:
+  - type: web
+    name: devpulse-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    # Migrations run before each start. They take a database lock, so two
+    # instances starting together cannot collide.
+    dockerCommand: sh -c "node src/database/migrate.js && node src/server.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: DB_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false

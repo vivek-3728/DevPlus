@@ -1,6 +1,7 @@
 const { Server } = require("socket.io");
 const projectService = require("../services/projectService");
 const { getSecurityConfig } = require("../config/security");
+const { isSameOrigin } = require("../middleware/security");
 const { verifyJwtIdentity } = require("../utils/jwtIdentity");
 const { getErrorLogMessage } = require("../utils/errorDiagnostics");
 const { logger: defaultLogger } = require("../utils/structuredLogger");
@@ -43,7 +44,9 @@ const createSocketServer = ({
         // which are not protected by browser CORS enforcement in the same way.
         allowRequest(request, callback) {
             const origin = request.headers.origin;
-            callback(null, !origin || allowedOrigins.has(origin));
+            callback(null, !origin
+                || allowedOrigins.has(origin)
+                || isSameOrigin(origin, request.headers.host));
         },
         cors: {
             methods: ["GET", "POST"],

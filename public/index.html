@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DevPulse: website checkups</title>
+  <meta name="description" content="Paste your site's address and get a checkup: uptime, speed, HTTPS certificate and security headers.">
+  <link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar" id="bar" hidden>
+    <a class="mark" href="#/">DevPulse</a>
+    <div class="bar-end">
+      <span id="who" class="who"></span>
+      <button type="button" id="logout" class="link">Log out</button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+  <script src="/config.js"></script>
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
