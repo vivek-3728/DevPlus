@@ -5,6 +5,7 @@ services:
     name: devpulse-api
     runtime: docker
     plan: free
+    region: singapore
     healthCheckPath: /health
     # Migrations run before each start. They take a database lock, so two
     # instances starting together cannot collide.
